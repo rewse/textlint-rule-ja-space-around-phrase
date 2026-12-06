@@ -1,0 +1,9 @@
+# @babel/cli pins glob 7, which uses the function-style minimatch export that
+# glob 14 and minimatch 11 dropped, so it cannot be overridden to the fixed
+# glob 14.0.6. glob 7 builds ignore matchers from the ignore patterns alone
+# and never pastes root or cwd into a glob string, and @babel/cli calls
+# glob.sync() without the ignore option, so the brace bypass is not reachable.
+[[IgnoredVulns]]
+id = "GHSA-c6wh-w8c3-cv3g"
+ignoreUntil = 2027-03-06
+reason = "glob 7 under @babel/cli lacks the vulnerable ignore code and is called without ignore"
