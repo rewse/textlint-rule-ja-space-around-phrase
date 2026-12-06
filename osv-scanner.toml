@@ -5,5 +5,5 @@
 # glob.sync() without the ignore option, so the brace bypass is not reachable.
 [[IgnoredVulns]]
 id = "GHSA-c6wh-w8c3-cv3g"
-ignoreUntil = 2027-03-06
+effectiveUntil = 2027-03-06
 reason = "glob 7 under @babel/cli lacks the vulnerable ignore code and is called without ignore"
