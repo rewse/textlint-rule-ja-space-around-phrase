@@ -17,13 +17,13 @@ jobs:
       id-token: write  # Required for Trusted Publishing
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        uses: actions/setup-node@v7.2.0
         with:
           check-latest: true
           node-version: '24'
@@ -31,7 +31,7 @@ jobs:
           package-manager-cache: false
 
       - name: Setup Aikido Safe Chain
-        uses: rewse/actions/setup-safe-chain@3858997138f0b99bd5ef5d1d18d54e254003e0bb  # v2.2.0
+        uses: rewse/actions/setup-safe-chain@v2.2.0
 
       - name: Install dependencies
         env:
@@ -46,7 +46,7 @@ jobs:
 
       - name: Generate Release Notes
         id: changelog
-        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff  # v4.9.1
+        uses: orhun/git-cliff-action@v4.9.1
         with:
           args: --latest --strip header
 
