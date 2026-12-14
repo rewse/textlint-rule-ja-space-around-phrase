@@ -31,7 +31,7 @@ jobs:
           package-manager-cache: false
 
       - name: Setup Aikido Safe Chain
-        uses: rewse/actions/setup-safe-chain@v2.2.0
+        uses: rewse/actions/setup-safe-chain@v2.3.2
 
       - name: Install dependencies
         env:
