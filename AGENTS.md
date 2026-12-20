@@ -31,7 +31,7 @@ Follow the [Google JavaScript Style Guide](https://google.github.io/styleguide/j
 
 ## Release
 
-Releases are automated. Bump the version with `npm run release:patch` (or `release:minor` / `release:major`), which runs `npm version` and pushes the commit and the `v*` tag. The tag triggers `.github/workflows/release.yml`, which builds, tests, generates notes with git-cliff, creates the GitHub release, and publishes to npm through Trusted Publishing (`--provenance`, no token). Follow SemVer and make sure tests pass before tagging.
+Releases are automated. Run `npm run release:patch` (or `release:minor` / `release:major`), which runs `scripts/bump_version.sh`: it requires a clean `main` in sync with origin, computes the next version from the latest `vX.Y.Z` tag on origin, tags `HEAD`, and pushes only the tag. No release commit exists: `version` in `package.json` and `package-lock.json` stays at the placeholder `0.0.0`. The tag triggers `.github/workflows/release.yml`, which writes the tag's version with `scripts/set_version.sh` (rejecting a tag other than `vX.Y.Z`), builds, tests, generates notes with git-cliff, creates the GitHub release, and publishes to npm through Trusted Publishing (`--provenance`, no token). `scripts/tests/test_release_scripts.sh` tests both scripts and runs in `test.yml`. Follow SemVer and make sure tests pass before tagging.
 
 ## Supply-chain security
 
