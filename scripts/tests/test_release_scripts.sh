@@ -104,8 +104,8 @@ git -C "$REPO" push --quiet origin v0.1.0
 BUMP="$REPO/scripts/bump_version.sh"
 HEAD_COMMIT="$(git -C "$REPO" rev-parse HEAD)"
 
-expect 1 "Usage" -- "$BUMP" huge
-expect 1 "Usage" -- "$BUMP" patch --force
+expect 2 "Usage" -- "$BUMP" huge
+expect 2 "Usage" -- "$BUMP" patch --force
 
 expect 0 "" -- "$BUMP" minor
 [[ "$(git -C "$REPO" rev-parse "v0.2.0^{commit}")" == "$HEAD_COMMIT" ]] \
