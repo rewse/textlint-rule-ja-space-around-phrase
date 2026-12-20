@@ -39,7 +39,7 @@ jobs:
         run: scripts/set_version.sh "$TAG_NAME"
 
       - name: Setup Aikido Safe Chain
-        uses: rewse/actions/setup-safe-chain@v2.3.2
+        uses: rewse/actions/setup-safe-chain@v2.3.5
 
       - name: Install dependencies
         env:
