@@ -41,3 +41,6 @@ jobs:
 
       - name: Test
         run: npm test
+
+      - name: Test the release scripts
+        run: bash scripts/tests/test_release_scripts.sh

@@ -1,0 +1,162 @@
+#!/bin/bash
+# Tests scripts/set_version.sh and scripts/bump_version.sh without touching a
+# real remote: pushes go to local bare repositories.
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+WORK="$(mktemp -d /tmp/release-scripts.XXXXXX)"
+trap 'rm -rf "$WORK"' EXIT
+FAILURES=0
+
+fail() {
+  echo "FAIL: $*" >&2
+  FAILURES=$((FAILURES + 1))
+}
+
+# expect <exit code> <stderr substring or empty> -- <command...>
+expect() {
+  local want_code="$1" want_err="$2"
+  shift 3
+  local err code
+  err="$("$@" 2>&1 >/dev/null)"
+  code=$?
+  if [[ "$code" -ne "$want_code" ]]; then
+    fail "$* exited $code, want $want_code ($err)"
+  elif [[ -n "$want_err" && "$err" != *"$want_err"* ]]; then
+    fail "$* stderr '$err' lacks '$want_err'"
+  fi
+}
+
+# version_of <dir>: the version in package.json and package-lock.json.
+version_of() {
+  (cd "$1" && node -p 'const lock = require("./package-lock.json");
+[require("./package.json").version, lock.version,
+ lock.packages[""].version].join(" ")')
+}
+
+# set_version.sh runs in a scratch package at the placeholder version.
+PKG="$WORK/pkg"
+mkdir -p "$PKG/scripts"
+cp "$ROOT/scripts/set_version.sh" "$PKG/scripts/"
+cat >"$PKG/package.json" <<'JSON'
+{
+  "name": "scratch",
+  "version": "0.0.0",
+  "private": true
+}
+JSON
+cat >"$PKG/package-lock.json" <<'JSON'
+{
+  "name": "scratch",
+  "version": "0.0.0",
+  "lockfileVersion": 3,
+  "requires": true,
+  "packages": {
+    "": {
+      "name": "scratch",
+      "version": "0.0.0"
+    }
+  }
+}
+JSON
+SET="$PKG/scripts/set_version.sh"
+expect 2 "Usage" -- "$SET"
+expect 2 "Usage" -- "$SET" v1.2.4 extra
+for bad in 1.2.4 v1.2 v1.2.4-rc1; do
+  expect 1 "invalid release tag" -- "$SET" "$bad"
+done
+[[ "$(version_of "$PKG")" == "0.0.0 0.0.0 0.0.0" ]] \
+  || fail "set_version.sh changed the version for an invalid tag"
+expect 0 "" -- "$SET" v1.2.4
+expect 0 "" -- "$SET" v1.2.4
+[[ "$(version_of "$PKG")" == "1.2.4 1.2.4 1.2.4" ]] \
+  || fail "set_version.sh did not set 1.2.4 ($(version_of "$PKG"))"
+
+# bump_version.sh runs in scratch clones whose origin is a local bare
+# repository.
+export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com
+export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+
+# make_clone <name>: a clone pushed to its own bare origin, with no tags.
+make_clone() {
+  local repo="$WORK/$1"
+  git init --quiet --bare --initial-branch=main "$repo.git"
+  git init --quiet --initial-branch=main "$repo"
+  mkdir -p "$repo/scripts"
+  cp "$ROOT/scripts/bump_version.sh" "$repo/scripts/"
+  echo '{"version": "0.0.0"}' >"$repo/package.json"
+  git -C "$repo" add .
+  git -C "$repo" commit --quiet -m "chore: initial"
+  git -C "$repo" remote add origin "$repo.git"
+  git -C "$repo" push --quiet origin main
+}
+
+make_clone untagged
+expect 1 "No release tag found" -- "$WORK/untagged/scripts/bump_version.sh" patch
+[[ -z "$(git -C "$WORK/untagged" tag --list)" ]] \
+  || fail "bump_version.sh tagged a repository without a release tag"
+
+make_clone repo
+REPO="$WORK/repo"
+git -C "$REPO" tag v0.1.0
+git -C "$REPO" push --quiet origin v0.1.0
+BUMP="$REPO/scripts/bump_version.sh"
+HEAD_COMMIT="$(git -C "$REPO" rev-parse HEAD)"
+
+expect 1 "Usage" -- "$BUMP" huge
+expect 1 "Usage" -- "$BUMP" patch --force
+
+expect 0 "" -- "$BUMP" minor
+[[ "$(git -C "$REPO" rev-parse "v0.2.0^{commit}")" == "$HEAD_COMMIT" ]] \
+  || fail "bump_version.sh minor did not tag HEAD as v0.2.0"
+[[ "$(git -C "$REPO" rev-list --count HEAD)" == 1 ]] \
+  || fail "bump_version.sh minor created a commit"
+[[ -z "$(git -C "$REPO" status --porcelain)" ]] \
+  || fail "bump_version.sh minor changed the working tree"
+[[ -z "$(git -C "$REPO" ls-remote --tags origin refs/tags/v0.2.0)" ]] \
+  || fail "bump_version.sh minor pushed without --push"
+git -C "$REPO" tag -d v0.2.0 >/dev/null
+
+# A release tag only on origin still sets the next version.
+git -C "$REPO" push --quiet origin HEAD:refs/tags/v0.3.0
+expect 0 "" -- "$BUMP" patch
+git -C "$REPO" rev-parse --quiet --verify refs/tags/v0.3.1 >/dev/null \
+  || fail "bump_version.sh patch ignored the tag v0.3.0 on origin"
+git -C "$REPO" tag -d v0.3.1 >/dev/null
+
+# Tags other than vX.Y.Z do not count, and --push sends only the new tag.
+git -C "$REPO" push --quiet origin HEAD:refs/tags/v9.9.9-rc1 HEAD:refs/tags/8.0.0
+git -C "$REPO" tag local-only
+expect 0 "" -- "$BUMP" major --push
+[[ "$(git -C "$REPO.git" rev-parse "v1.0.0^{commit}")" == "$HEAD_COMMIT" ]] \
+  || fail "bump_version.sh major --push did not push v1.0.0"
+[[ "$(git -C "$REPO.git" rev-parse main)" == "$HEAD_COMMIT" ]] \
+  || fail "bump_version.sh major --push moved main on origin"
+[[ -z "$(git -C "$REPO" ls-remote --tags origin refs/tags/local-only)" ]] \
+  || fail "bump_version.sh major --push pushed another tag"
+
+git -C "$REPO" tag v1.0.1
+expect 1 "Tag v1.0.1 already exists locally" -- "$BUMP" patch
+git -C "$REPO" tag -d v1.0.1 >/dev/null
+
+git -C "$REPO" commit --quiet --allow-empty -m "chore: unpushed"
+expect 1 "not in sync" -- "$BUMP" patch
+git -C "$REPO" reset --quiet --keep HEAD~1
+
+: >"$REPO/untracked"
+expect 1 "uncommitted or untracked" -- "$BUMP" patch
+rm "$REPO/untracked"
+
+git -C "$REPO" switch --quiet -c feature
+expect 1 "Releases must be made from main" -- "$BUMP" patch
+git -C "$REPO" switch --quiet main
+
+git -C "$REPO" rev-parse --quiet --verify refs/tags/v1.0.1 >/dev/null \
+  && fail "a refused bump_version.sh run left the tag v1.0.1"
+
+if [[ "$FAILURES" -gt 0 ]]; then
+  echo "$FAILURES failure(s)" >&2
+  exit 1
+fi
+echo "PASS"
