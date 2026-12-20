@@ -9,7 +9,7 @@
 
 set -euo pipefail
 
-readonly TAG_PATTERN='^v[0-9]+\.[0-9]+\.[0-9]+$'
+readonly TAG_PATTERN='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
 
 if [[ $# -ne 1 ]]; then
   echo "Usage: $0 <tag>" >&2
