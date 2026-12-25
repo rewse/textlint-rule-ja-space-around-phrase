@@ -1,5 +1,5 @@
 import {TextlintKernel} from '@textlint/kernel';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import rule from '../src/index';
 import {loadMarkdownPlugin} from './helpers/markdown-plugin';
 
