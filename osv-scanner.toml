@@ -7,3 +7,17 @@
 id = "GHSA-c6wh-w8c3-cv3g"
 effectiveUntil = 2027-03-06
 reason = "glob 7 under @babel/cli lacks the vulnerable ignore code and is called without ignore"
+
+# textlint requires glob ^13.0.7 and runs on glob 14 only through an override,
+# so the glob 15 fixes for the next two advisories are out of reach. Both need
+# options that neither textlint nor mocha passes: textlint calls globSync()
+# with string ignore patterns, and mocha passes no ignore option.
+[[IgnoredVulns]]
+id = "GHSA-ph72-6qx5-m2gq"
+effectiveUntil = 2027-03-31
+reason = "textlint and mocha never call glob with includeChildMatches: false"
+
+[[IgnoredVulns]]
+id = "GHSA-w4g8-mp59-hhc3"
+effectiveUntil = 2027-03-31
+reason = "textlint and mocha never pass a custom IgnoreLike with childrenIgnored() to glob"
